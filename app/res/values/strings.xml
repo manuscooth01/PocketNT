@@ -50,6 +50,9 @@
     <string name="get_own_about">An .esd, .wim or .iso for ARM64, downloaded on a computer, for example</string>
     <string name="get_own_link">Copy link</string>
     <string name="get_own_button">Choose file</string>
+    <string name="lite_title">Windows 11 lite</string>
+    <string name="lite_about">A smaller Windows 11 for ARM64, with Prism for x64 programs and without Edge: %1$s instead of about 6.5 GB</string>
+    <string name="lite_button">Download lite</string>
     <string name="any_title">Choose a Windows edition</string>
     <string name="any_about">PocketNT found these editions for ARM64 in your file. Installation fails if one is not a complete Windows. Your file is not checked against Microsoft\'s download hashes, but every file taken from it is checked while unpacking.</string>
     <string name="any_none_arm">This file has no edition for ARM64. PocketNT needs a Windows image for ARM64 (.esd, .wim or an .iso with one inside); x86 and x64 images will not install.</string>

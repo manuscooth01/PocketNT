@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A lite Windows 11 to download in the app**: on the *Get Windows* page, a smaller copy of the Spanish ARM64 image,
+  with Prism for x64 programs and without Edge, checked against its hash like Microsoft's files.
+
 ## 0.2.11
 
 - **x64 and 32-bit programs that ended at random** with an access violation (0xC0000005): when several threads wrote at the same moment to memory that also holds translated code, as programs that make their own code while they run do, one of the writes was refused

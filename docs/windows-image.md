@@ -62,6 +62,14 @@ POST https://fe3.delivery.mp.microsoft.com/UpdateMetadataService/updates/search/
 The answer has the address of `products.cab`; in it, `products.xml` has the files for ARM64 too. The server's certificate comes from
 Microsoft's own root of 2011, which computers without Windows may have to be given.
 
+## The lite copy
+
+The *Get Windows* page also offers a lite copy of the Spanish image: the same Windows 11 Pro for ARM64 reduced to
+what the installer takes from it, with Prism and without Edge, about a quarter of the size. It is kept as a release
+of this repository and downloaded from there; the app checks it against its SHA-256 in `WindowsImage.LITE` like
+Microsoft's files, and Microsoft's license terms apply to its contents as to any image. `scripts/make_lite.sh`
+builds it from Microsoft's file, so the copy can be checked or rebuilt.
+
 ## Where it is kept
 
 The app downloads into the phone's `Download/PocketNT` folder and leaves the file there, for the next time Windows is

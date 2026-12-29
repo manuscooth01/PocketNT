@@ -42,6 +42,9 @@
     <string name="get_own_about">例如，在电脑上下载的 ARM64 .esd、.wim 或 .iso 文件</string>
     <string name="get_own_link">复制链接</string>
     <string name="get_own_button">选择文件</string>
+    <string name="lite_title">Windows 11 精简版</string>
+    <string name="lite_about">更小的 Windows 11 ARM64 版，含 Prism（支持 x64 程序）、不含 Edge：%1$s，而非约 6.5 GB</string>
+    <string name="lite_button">下载精简版</string>
     <string name="any_title">选择 Windows 版本</string>
     <string name="any_about">PocketNT 在你的文件中找到了这些 ARM64 版本。如果某个版本不是完整的 Windows，安装将失败。你的文件不会按 Microsoft 的下载哈希校验，但从中取出的每个文件都会在解包时校验。</string>
     <string name="any_none_arm">此文件没有 ARM64 版本。PocketNT 需要 ARM64 Windows 镜像（.esd、.wim 或内含镜像的 .iso）；x86 和 x64 镜像无法安装。</string>

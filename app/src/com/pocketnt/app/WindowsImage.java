@@ -77,6 +77,13 @@ final class WindowsImage {
                     "982b22a43059c6800b8026e8b1ca1942b3a97663843d2fab0ee23151b690e757", null),
     };
 
+    /** A smaller copy of the Spanish image: only what the installer takes from it, with Prism and without Edge.
+        Kept as a release of this repository (scripts/make_lite.sh builds it from Microsoft's file above);
+        its hash is of that file, so a damaged download is refused like Microsoft's. */
+    static final WindowsImage LITE = new WindowsImage("PocketNT-Lite-Win11-Pro",
+            "https://github.com/manuscooth01/PocketNT/releases/download/lite-26h2-1/Win11-26H2-ARM64-PocketNT-lite.esd",
+            1514210414L, "0b2b2aa3ac2a013d545268782ac88e9f83c2eee3d22b6780faea06ea910dcefb");
+
     final String version;   // as Microsoft calls it
     final String language;  // of Android's locales that prefer it; zh is Simplified Chinese
     final String name;      // of the language, in the language itself
@@ -95,6 +102,17 @@ final class WindowsImage {
         this.stem = "Windows11-" + version + "-Arm64-" + file;
         this.sha256 = sha256;
         this.x86 = x86;
+    }
+
+    private WindowsImage(String stem, String url, long size, String sha256) {
+        this.version = "lite";
+        this.language = "es";   // the lite image is the Spanish one
+        this.name = "Lite";
+        this.url = url;
+        this.size = size;
+        this.stem = stem;
+        this.sha256 = sha256;
+        this.x86 = null;
     }
 
     /** The one with this many bytes, which differ for all of them; null for a file that is none of them. */
@@ -249,14 +267,32 @@ final class WindowsImage {
         }
     }
 
-    private long fetch(ParcelFileDescriptor f, long at, Progress progress) throws IOException, InterruptedException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        try {
+    /** Opens u, following redirects by hand so that the Range header survives: a release download goes through one. */
+    private HttpURLConnection open(String u, long from, long to) throws IOException {
+        for (int hops = 0; hops < 6; hops++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
             c.setRequestProperty("User-Agent", "Android");
             c.setRequestProperty("Accept-Encoding", "identity");
-            if (at > 0) c.setRequestProperty("Range", "bytes=" + at + "-");
+            if (from >= 0) c.setRequestProperty("Range", to >= from ? "bytes=" + from + "-" + to : "bytes=" + from + "-");
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null) throw new IOException("redirect without location");
+                u = loc;
+                continue;
+            }
+            return c;
+        }
+        throw new IOException("too many redirects");
+    }
+
+    private long fetch(ParcelFileDescriptor f, long at, Progress progress) throws IOException, InterruptedException {
+        HttpURLConnection c = open(url, at > 0 ? at : -1, -1);
+        try {
             int code = c.getResponseCode();
             if (code == 403 || code == 404 || code == 410) throw new Gone();
             if (code == 200) at = 0;
@@ -290,12 +326,7 @@ final class WindowsImage {
 
     /** Some of its bytes, which are not checked: that is up to who reads the image. */
     byte[] piece(long at, int n) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "Android");
-        c.setRequestProperty("Accept-Encoding", "identity");
-        c.setRequestProperty("Range", "bytes=" + at + "-" + (at + n - 1));
+        HttpURLConnection c = open(url, at, at + n - 1);
         int code = c.getResponseCode();
         if (code == 403 || code == 404 || code == 410) throw new Gone();
         if (code != 206 || c.getContentLengthLong() != n) throw new IOException("status " + code + ", length " + c.getContentLengthLong());

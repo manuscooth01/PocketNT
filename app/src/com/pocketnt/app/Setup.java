@@ -245,16 +245,25 @@ final class Setup {
                     mainButton(R.string.get_here_button, v -> begin(here, true)));
         } else if (part > 0) {
             option(string(R.string.get_download), string(R.string.get_part_about, gb(part), gb(image.size)),
-                    mainButton(R.string.get_part_button, v -> askForData()));
+                    mainButton(R.string.get_part_button, v -> askForData(image)));
         } else {
             option(string(R.string.get_download), string(R.string.get_download_about, gb(image.size)),
-                    mainButton(R.string.get_download_button, v -> askForData()));
+                    mainButton(R.string.get_download_button, v -> askForData(image)));
         }
         option(string(R.string.get_own), string(R.string.get_own_about),
                 button(R.string.get_own_link, v -> {
                     activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newRawUri("Windows", Uri.parse(image.url)));
                     toast(R.string.link_copied);
                 }), button(R.string.get_own_button, v -> pick()));
+        Uri liteHere = WindowsImage.LITE.here(activity);
+        option(string(R.string.lite_title),
+                liteHere != null ? string(R.string.get_here_about, WindowsImage.FOLDER, gb(WindowsImage.LITE.size))
+                        : string(R.string.lite_about, gb(WindowsImage.LITE.size)),
+                mainButton(liteHere != null ? R.string.get_here_button : R.string.lite_button, v -> {
+                    Uri h = WindowsImage.LITE.here(activity);
+                    if (h != null) begin(h, true, WindowsImage.LITE);
+                    else askForData(WindowsImage.LITE);
+                }));
         Button change = button(R.string.get_change, v -> show(Page.LANGUAGE));
         if (kernel.importTar().isFile()) row(col, button(R.string.get_tar, v -> importTar()), change);
         else row(col, change);
@@ -356,18 +365,18 @@ final class Setup {
 
     // ---- What the buttons do ----
 
-    private void askForData() {
+    private void askForData(WindowsImage from) {
         ConnectivityManager net = activity.getSystemService(ConnectivityManager.class);
         metered = false;
         if (net.getActiveNetwork() == null || !net.isActiveNetworkMetered()) {
-            begin(null, true);
+            begin(null, true, from);
             return;
         }
         new AlertDialog.Builder(activity).setTitle(string(R.string.metered_title))
-                .setMessage(string(R.string.metered_about, gb(image.size - image.part(activity))))
+                .setMessage(string(R.string.metered_about, gb(from.size - from.part(activity))))
                 .setPositiveButton(R.string.metered_button, (d, w) -> {
                     metered = true;
-                    begin(null, true);
+                    begin(null, true, from);
                 }).setNegativeButton(R.string.cancel, null).show();
     }
 
@@ -531,16 +540,19 @@ final class Setup {
 
     /** Installs from this file, or from Microsoft's if it is null. `ours` is a file of the app's own. */
     private void begin(Uri file, boolean ours) {
-        long need = ROOT + (file != null ? 0 : image.size - Math.min(image.size, image.part(activity)));
+        begin(file, ours, image);
+    }
+
+    private void begin(Uri file, boolean ours, WindowsImage from) {
+        long need = ROOT + (file != null ? 0 : from.size - Math.min(from.size, from.part(activity)));
         if (need > free()) {
             fail(string(R.string.error_space, gb(need), gb(free())), true);
             return;
         }
-        prefs.edit().putString("windows language", image.language).apply();
+        prefs.edit().putString("windows language", from.language).apply();
         prefs.edit().remove("custom image uri").remove("custom image edition").remove("custom image name").apply();
         activity.askForNotifications();
         kept = null;
-        WindowsImage from = image;
         Flow way = new Flow();
         way.paid = metered;
         flow = way;
