@@ -73,6 +73,7 @@ final class Setup {
     private String problem;            // why the work stopped, for the page with the file
     private boolean problemIsSpace;
     private Uri kept;                  // the app's own copy of the file Windows was made from
+    private volatile boolean listing;  // a file of the user's own is being listed for its editions
 
     private volatile Process process;
     private volatile boolean cancelled, working;
@@ -389,8 +390,9 @@ final class Setup {
         if (working || page != Page.GET) return;
         long size = WindowsImage.sizeOf(activity, file);
         WindowsImage is = WindowsImage.ofSize(size);
-        if (is == null) {
-            fail(size < 0 ? string(R.string.error_open) : string(R.string.error_other_file, WindowsImage.VERSION), false);
+        if (is == null) {  // a Windows image of the user's own: any ARM64 edition of any build
+            if (size < 0) fail(string(R.string.error_open), false);
+            else pickCustom(file);
             return;
         }
         if (is == image) {
@@ -403,6 +405,83 @@ final class Setup {
                     image = is;
                     begin(file, false);
                 }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    // ---- A Windows image of the user's own ----
+
+    /** Lists the editions in a file PocketNT does not know, in the background: reading an ISO can take a moment. */
+    private void pickCustom(Uri file) {
+        if (listing) return;
+        listing = true;
+        try {  // so the same file can be read later for the 32-bit part (Programs32)
+            activity.getContentResolver().takePersistableUriPermission(file, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (RuntimeException e) {
+            Log.i(Kernel.TAG, "custom image: " + e);
+        }
+        new Thread(() -> {
+            List<String[]> editions = new ArrayList<>();
+            String error = null;
+            try {
+                for (String line : tool(file, null, "list", "-")) {
+                    String[] f = line.split("\t", -1);  // index, id, name, language, architecture, build, type
+                    if (f.length >= 7 && f[4].equals("12")) editions.add(f);  // ARM64, whatever the edition or build
+                }
+            } catch (InterruptedException e) {
+                error = null;
+            } catch (IOException | RuntimeException e) {
+                Log.i(Kernel.TAG, "custom image", e);
+                error = e.getMessage();
+            }
+            String why = error;
+            main.post(() -> {
+                listing = false;
+                if (working || page != Page.GET || activity.isDestroyed()) return;
+                if (why != null) fail(string(R.string.any_not_image, why), false);
+                else if (editions.isEmpty()) fail(string(R.string.any_none_arm), false);
+                else chooseCustom(file, editions);
+            });
+        }, "pocketnt-image").start();
+    }
+
+    private void chooseCustom(Uri file, List<String[]> editions) {
+        String[] names = new String[editions.size()];
+        for (int i = 0; i < names.length; i++) names[i] = editionLabel(editions.get(i));
+        new AlertDialog.Builder(activity).setTitle(R.string.any_title)
+                .setMessage(R.string.any_about)
+                .setItems(names, (d, i) -> beginCustom(file, editions.get(i)))
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private static String editionLabel(String[] f) {
+        String s = f[2].isEmpty() ? f[1] : f[2];
+        if (!f[3].isEmpty()) s += " \u00b7 " + f[3];
+        if (!f[5].isEmpty() && !f[5].equals("0")) s += " \u00b7 build " + f[5];
+        if (!f[6].isEmpty()) s += " \u00b7 " + f[6];
+        return s;
+    }
+
+    /** Installs the edition chosen from the user's own file. There is no catalogue hash to check it against, and pntsetup checks every file it takes. */
+    private void beginCustom(Uri file, String[] edition) {
+        if (ROOT > free()) {
+            fail(string(R.string.error_space, gb(ROOT), gb(free())), true);
+            return;
+        }
+        String language = edition[3].isEmpty() ? "en" : edition[3].toLowerCase(Locale.ROOT);
+        int dash = language.indexOf('-');
+        if (dash < 0) dash = language.indexOf('_');
+        prefs.edit().putString("windows language", dash > 0 ? language.substring(0, dash) : language)
+                .putString("custom image uri", file.toString())
+                .putString("custom image edition", edition[0])
+                .putString("custom image name", editionLabel(edition)).apply();
+        activity.askForNotifications();
+        kept = null;
+        flow = null;
+        amount = "";
+        run(false, () -> {
+            install(file, edition[0]);
+            prefs.edit().putString("windows version",
+                    edition[5].isEmpty() || edition[5].equals("0") ? "custom" : "build " + edition[5]).apply();
+        });
     }
 
     private void stop() {
@@ -458,6 +537,7 @@ final class Setup {
             return;
         }
         prefs.edit().putString("windows language", image.language).apply();
+        prefs.edit().remove("custom image uri").remove("custom image edition").remove("custom image name").apply();
         activity.askForNotifications();
         kept = null;
         WindowsImage from = image;
@@ -577,6 +657,7 @@ final class Setup {
             if (code != 0) throw new IOException("tar: " + out);
             kernel.replaceRoot(tmp);
             prefs.edit().putString("windows version", "from rootfs.tar").apply();
+            prefs.edit().remove("custom image uri").remove("custom image edition").remove("custom image name").apply();
             if (!tar.delete()) tar.deleteOnExit();
         });
     }

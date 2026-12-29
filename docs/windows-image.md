@@ -7,7 +7,13 @@ license terms apply to it.
 ## One version, one kind of file
 
 PocketNT is made for **Windows 11 Pro 26H2, build 26300.10251**, the version Microsoft offers now, and tested as a whole with it.
-Other versions are not supported.
+That is the image the app downloads by itself. A Windows of your own can be installed too, on the *Get Windows* page with
+*Choose file*: any edition (Home, Pro, Education, LTSC and the like), build or language of Windows **for ARM64**, as an
+`.esd` or `.wim` file, or an `.iso` with one inside. The app lists the editions for ARM64 that the file has and installs the
+one picked. Such a Windows is not tested as a whole, so it may not start, or programs in it may not run; a different kernel
+build is read from its own files, which is how the app already follows Microsoft's updates.
+Images for x86 and x64 cannot be installed: their files are code for those processors, and PocketNT runs an ARM64 Windows,
+translating x86 and x64 *programs* with Windows' own translator.
 
 PocketNT 0.1.0 to 0.1.2 installed 24H2. A Windows that is installed stays what it is when PocketNT is updated, but nothing is
 tested with 24H2 any more. To move to 26H2, use *Install Windows again*. Your files stay, installed
@@ -38,8 +44,9 @@ Creation Tool downloads the same files when it makes installation media.
 | Korean | [6.38 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/9c068c8a-3956-42f8-a3cd-fdcab3b80e42/26300.10251.261209-2346.26h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_ko-kr.esd) | `23a47a31e87698c77409a1d4f1fa5d564be7099dc898ad6e6e3cd630301ae62c` |
 | Chinese (Traditional) | [6.56 GB](http://dl.delivery.mp.microsoft.com/filestreamingservice/files/b5ffe614-0f60-46e5-9374-e6ebfe4873c2/26300.10251.261209-2346.26h2_ge_release_svc_refresh_CLIENTCONSUMER_RET_A64FRE_zh-tw.esd) | `982b22a43059c6800b8026e8b1ca1942b3a97663843d2fab0ee23151b690e757` |
 
-The app takes these files only, and checks every byte before it installs: the server's connection is not encrypted.
-ISO files are not supported.
+Of the files above, the app checks every byte before it installs: the server's connection is not encrypted.
+A file of your own has no known sum to check, so it is taken as it is; the installer still checks every file it unpacks
+against the hashes in the image itself, and refuses editions that are not for ARM64 or are not a complete Windows.
 
 Should Microsoft take the files away one day, the app still takes them from somebody who kept them. A check once a week tells the project when that happens.
 
@@ -83,12 +90,12 @@ translation is a copy of that file and a line in `app/res/xml/locales_config.xml
 
 ## Other images, for development
 
-`pntsetup` and `scripts/make_rootfs.py` are less strict than the app. `pntsetup` reads `.iso`, `.wim` and `.esd` files with any edition for
-ARM64, which is how a newer Windows is tried out:
+`pntsetup` takes the same files as *Choose file* in the app, with the edition given as a number, which is how a newer
+Windows is tried out from a shell:
 
 ```bash
 adb shell "cd /data/local/tmp/pnt && ./pntsetup list image.esd && ./pntsetup install image.esd 6 rootfs --edge"
 ```
 
 6 is the number of the edition in the list. The shell, the graphics driver and the audio library then go into
-`rootfs/Windows/System32`.
+`rootfs/Windows/System32`. `scripts/make_rootfs.py` reads the same files on a computer, with `--index` given likewise.

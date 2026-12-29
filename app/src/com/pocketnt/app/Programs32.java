@@ -52,15 +52,30 @@ final class Programs32 {
         return i.x86 == null ? null : i;
     }
 
+    // The user's own image file this Windows was made from (Setup), and its edition in it; null where there is none.
+    private static Uri customImage(Context ctx) {
+        String u = prefs(ctx).getString("custom image uri", null);
+        return u == null ? null : Uri.parse(u);
+    }
+
+    private static String customEdition(Context ctx) {
+        return prefs(ctx).getString("custom image edition", null);
+    }
+
     /** At the start, with the desktop there. True if it has something to say. */
     static boolean look(MainActivity a) {
         Kernel k = a.session.kernel;
         if (working || !missing(k)) return false;
         WindowsImage image = image(a);
-        if (image == null) return false;
-        Uri here = image.here(a);
+        Uri here = image != null ? image.here(a) : null;
+        String customEdition = null;
+        if (image == null) {  // installed from the user's own file: the same file still has its 32-bit part
+            here = customImage(a);
+            customEdition = customEdition(a);
+            if (here == null || customEdition == null || WindowsImage.sizeOf(a, here) <= 0) here = null;
+        }
         if (here != null && k.root().getUsableSpace() > SIZE) {
-            begin(a, image, here);
+            begin(a, image, here, customEdition);
             return false;
         }
         if (prefs(a).getBoolean("told of 32", false)) return false;
@@ -77,14 +92,21 @@ final class Programs32 {
             return;
         }
         WindowsImage image = image(a);
+        String customEdition = null;
+        Uri here = image != null ? image.here(a) : null;
         if (image == null) {
-            new AlertDialog.Builder(a).setTitle(R.string.bar_32).setMessage(R.string.add32_again).setPositiveButton(R.string.next, null).show();
-            return;
+            here = customImage(a);
+            customEdition = customEdition(a);
+            if (here == null || customEdition == null || WindowsImage.sizeOf(a, here) <= 0) {
+                new AlertDialog.Builder(a).setTitle(R.string.bar_32).setMessage(R.string.add32_again).setPositiveButton(R.string.next, null).show();
+                return;
+            }
         }
-        Uri here = image.here(a);
         String text = here != null ? a.getString(R.string.add32_here, gb(SIZE)) : a.getString(R.string.add32_download, gb(DOWNLOAD), gb(SIZE));
+        final Uri file = here;
+        final String edition = customEdition;
         new AlertDialog.Builder(a).setTitle(R.string.bar_32).setMessage(text)
-                .setPositiveButton(R.string.add32_add, (d, w) -> begin(a, image, here))
+                .setPositiveButton(R.string.add32_add, (d, w) -> begin(a, image, file, edition))
                 .setNegativeButton(R.string.later, (d, w) -> d.cancel())
                 .setOnCancelListener(d -> prefs(a).edit().putBoolean("told of 32", true).apply()).show();
     }
@@ -95,7 +117,8 @@ final class Programs32 {
         if (p != null) p.destroy();
     }
 
-    private static void begin(PanelActivity a, WindowsImage image, Uri here) {
+    /** `customEdition` is the edition in the user's own file at `here`; then `image` is null and there is no catalogue number to check. */
+    private static void begin(PanelActivity a, WindowsImage image, Uri here, String customEdition) {
         Kernel k = a.session.kernel;
         Context ctx = a.getApplicationContext();
         long free = k.root().getUsableSpace();
@@ -111,7 +134,7 @@ final class Programs32 {
         new Thread(() -> {
             String said = null;
             try {
-                add(ctx, k, image, here);
+                add(ctx, k, image, here, customEdition);
                 said = ctx.getString(R.string.add32_done);
             } catch (InterruptedException e) {
                 Log.i(Kernel.TAG, "the 32-bit part: stopped");
@@ -143,13 +166,14 @@ final class Programs32 {
         new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(ctx, say, Toast.LENGTH_LONG).show());
     }
 
-    private static void add(Context ctx, Kernel k, WindowsImage image, Uri here) throws IOException, InterruptedException {
+    private static void add(Context ctx, Kernel k, WindowsImage image, Uri here, String customEdition) throws IOException, InterruptedException {
         File made = new File(ctx.getFilesDir(), "x86.new");  // what an earlier try left there is used
         if (!made.isDirectory() && !made.mkdirs()) throw new IOException("mkdir " + made);
         if (here != null) {
             try (ParcelFileDescriptor f = ctx.getContentResolver().openFileDescriptor(here, "r")) {
                 if (f == null) throw new IOException(ctx.getString(R.string.error_open));
-                unpack(ctx, k, image, f, made);
+                if (customEdition != null) unpackCustom(ctx, k, f, made, customEdition);
+                else unpack(ctx, k, image, f, made);
             }
         } else {
             try (RemoteImage r = new RemoteImage(ctx, image, () -> !cancelled, () -> weak(ctx))) {
@@ -195,6 +219,16 @@ final class Programs32 {
             throw e;
         }
         if (!right[0]) throw new WindowsImage.Damaged();
+    }
+
+    /** The 32-bit part of the user's own image. There is no catalogue number for it; pntsetup checks that this part is of the installed Windows. */
+    private static void unpackCustom(Context ctx, Kernel k, ParcelFileDescriptor f, File made, String edition) throws IOException, InterruptedException {
+        long[] total = {0};
+        Consumer<String> each = line -> {
+            if (line.startsWith("total ")) total[0] = Long.parseLong(line.substring(6));
+            else if (line.startsWith("done ") && total[0] > 0) percent = (int) (Long.parseLong(line.substring(5)) * 100 / total[0]);
+        };
+        Unpacker.run(ctx, f, Programs32::wanted, each, "add", "-", edition, made.getAbsolutePath(), "x86", k.root().getAbsolutePath());
     }
 
     private static boolean wanted(Process p) {

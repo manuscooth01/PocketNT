@@ -38,10 +38,14 @@
     <string name="get_here">手机上已有安装文件</string>
     <string name="get_here_about">%1$s，%2$s</string>
     <string name="get_here_button">安装</string>
-    <string name="get_own">我有 ESD 文件</string>
-    <string name="get_own_about">例如在电脑上下载的</string>
+    <string name="get_own">我有 Windows 镜像文件</string>
+    <string name="get_own_about">例如，在电脑上下载的 ARM64 .esd、.wim 或 .iso 文件</string>
     <string name="get_own_link">复制链接</string>
     <string name="get_own_button">选择文件</string>
+    <string name="any_title">选择 Windows 版本</string>
+    <string name="any_about">PocketNT 在你的文件中找到了这些 ARM64 版本。如果某个版本不是完整的 Windows，安装将失败。你的文件不会按 Microsoft 的下载哈希校验，但从中取出的每个文件都会在解包时校验。</string>
+    <string name="any_none_arm">此文件没有 ARM64 版本。PocketNT 需要 ARM64 Windows 镜像（.esd、.wim 或内含镜像的 .iso）；x86 和 x64 镜像无法安装。</string>
+    <string name="any_not_image">此文件不是 PocketNT 可读取的 Windows 镜像（.esd、.wim 或 .iso）：%1$s</string>
     <string name="get_tar">导入 rootfs.tar</string>
     <string name="link_copied">已复制微软文件的下载链接。</string>
     <string name="metered_title">使用移动数据？</string>

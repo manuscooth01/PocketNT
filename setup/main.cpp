@@ -1,5 +1,5 @@
-// pntsetup makes a PocketNT root filesystem from a Windows 11 ARM64 image: an ISO, .esd or .wim file. The app runs
-// it on the phone; it works on a computer just as well.
+// pntsetup makes a PocketNT root filesystem from a Windows image for ARM64 (any edition or build): an ISO, .esd or
+// .wim file. The app runs it on the phone; it works on a computer just as well.
 //
 //   pntsetup list IMAGE                                  the editions, one a line, separated by tabs
 //   pntsetup install IMAGE EDITION OUT [--edge]          makes the root in the directory OUT
@@ -190,7 +190,9 @@ Entry choose(const Node& image, const std::string& lang, bool edge) {
             if (const Node* n = at(image, std::string("Users/Default/") + what)) root.path(std::string(user) + what).put(*n);
 
     common_controls(root, image, lang, "arm64", "Windows/System32");
-    choose_x86(root, image, lang);
+    // An image of the user's own may have no 32-bit part; the root is usable without it, as one made before 0.2.5 was.
+    if (at(image, "Windows/SysWOW64")) choose_x86(root, image, lang);
+    else std::printf("no 32-bit part\n"), std::fflush(stdout);
     // WPF looks for the lists of fonts that make up its own here on every 64-bit Windows.
     if (const Node* wpf = at(image, "Windows/Microsoft.NET/FrameworkArm64/v4.0.30319/WPF"))
         for (auto& f : wpf->children)
@@ -283,7 +285,7 @@ int thread_count() {
 const Wim::Edition& edition(const Wim& wim, const char* index) {
     for (auto& e : wim.editions())
         if (e.index == std::atoi(index)) {
-            if (e.architecture != 12) fail("This edition is not for ARM64. PocketNT needs Windows 11 for Arm.");
+            if (e.architecture != 12) fail("This edition is not for ARM64. PocketNT needs a Windows for ARM64.");
             return e;
         }
     fail("The image has no edition %s.", index);
